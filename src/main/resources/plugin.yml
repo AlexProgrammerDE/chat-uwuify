@@ -1,3 +1,4 @@
 name: ChatUwUify
 version: '${version}'
 main: net.pistonmaster.chatuwuify.ChatUwuify
+softdepend: [PistonChat]

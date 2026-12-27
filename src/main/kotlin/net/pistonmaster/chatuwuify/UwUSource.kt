@@ -1,6 +1,5 @@
 package net.pistonmaster.chatuwuify
 
-import java.util.*
 import kotlin.random.Random
 
 /**
@@ -8,72 +7,60 @@ import kotlin.random.Random
  */
 class UwUSource(private val stutterChance: Int, private val emojiChance: Int) {
     fun uwuify(input: String): String {
-        var output = input
+        if (input.isBlank() || input.trimStart().startsWith('/')) return input
 
-        // replace some words
-        var find = output.findAnyOf(words.keys, ignoreCase = true)
-        while (find != null) {
-            val word =
-                output.substring(find.first, find.first + find.second.length) // because find.second is always lowercase
+        return token.replace(input) { match ->
+            val text = match.value
+            if (address.containsMatchIn(text) || formatting.matches(text)) return@replace text
 
-            var replace = words[find.second]!!
-
-            if (!word.toCharArray().any { it.isLowerCase() }) // all caps
-                replace = replace.uppercase()
-            else if (word[0].isUpperCase()) // first char is uppercase
-                replace =
-                    replace.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() } // capitalize
-
-            output = output.replace(word, replace)
-
-            find = output.findAnyOf(words.keys, ignoreCase = true)
-        }
-
-        // nya-ify
-        output = output.replace("na", "nya")
-        output = output.replace("Na", "Nya")
-        output = output.replace("nA", "nyA")
-        output = output.replace("NA", "NYA")
-
-        // replace l and r with w
-        output = output.replace('l', 'w')
-        output = output.replace('r', 'w')
-        output = output.replace('L', 'W')
-        output = output.replace('R', 'W')
-
-        // stutter sometimes
-        var offset = 0
-        for (s in output.split(" ")) {
-            if (s.length > 1 && randomWithChance(stutterChance)) {
-                output = output.prefixWord(s, "${s[0]}-", offset)
+            val output = StringBuilder()
+            var start = 0
+            for (code in formatting.findAll(text)) {
+                output.append(translate(text.substring(start, code.range.first)))
+                output.append(code.value)
+                start = code.range.last + 1
             }
-            offset += s.length
-        }
+            output.append(translate(text.substring(start)))
 
-        // add a text emoji at the end sometimes
-        if (!punctuation.contains(output.last()) && randomWithChance(emojiChance)) {
-            output += emojis[Random.nextInt(0, emojis.size - 1)]
-        }
-
-        // add a text emoji after punctuation sometimes
-        val array = output.toCharArray()
-        for ((eOffset, char) in array.withIndex()) {
-            val index = array.indexOf(char)
-            if (punctuation.contains(char) && (index == array.size - 1 || array[index + 1] == ' ') // ', ' or '! ' etc or last character of the input because I don't want emojis in text.like.this
-                && randomWithChance(emojiChance)
-            ) {
-                output = output.suffixChar(char, emojis[Random.nextInt(0, emojis.size - 1)], eOffset)
+            // Duplicate a whole grapheme, never half a surrogate pair or a combining sequence.
+            if (output.first().isLetter() && randomWithChance(stutterChance)) {
+                val first = grapheme.find(output)?.value
+                if (first != null && first.length < output.length) output.insert(0, "$first-")
             }
-        }
 
-        return output
+            val atEnd = match.range.last == input.lastIndex
+            if ((atEnd || output.last() in punctuation) && randomWithChance(emojiChance)) {
+                output.append(emojis.random())
+            }
+            output
+        }
     }
 
-    private fun String.prefixWord(word: String, prefix: String, startIndex: Int = 0) =
-        substring(0, indexOf(word, startIndex)) + prefix + substring(indexOf(word, startIndex))
+    private fun translate(text: String): String {
+        val replaced = dictionary.replace(text) { match ->
+            val word = match.value
+            val replacement = words[word.lowercase()] ?: return@replace word
+            when {
+                word.none(Char::isLowerCase) -> replacement.uppercase()
+                word.first().isUpperCase() -> replacement.replaceFirstChar(Char::titlecase)
+                else -> replacement
+            }
+        }
+        return replaced
+            .replace("na", "nya")
+            .replace("Na", "Nya")
+            .replace("nA", "nyA")
+            .replace("NA", "NYA")
+            .replace('l', 'w')
+            .replace('r', 'w')
+            .replace('L', 'W')
+            .replace('R', 'W')
+    }
 
-    private fun String.suffixChar(char: Char, suffix: String, startIndex: Int = 0) =
-        substring(0, indexOf(char, startIndex) + 1) + suffix + substring(indexOf(char, startIndex) + 1)
+    private val token = Regex("""\S+""")
+    private val grapheme = Regex("""\X""")
+    private val formatting = Regex("""(?:[§&][0-9a-fk-orx])+""", RegexOption.IGNORE_CASE)
+    private val address = Regex("""https?://|www\.""", RegexOption.IGNORE_CASE)
 
     private fun randomWithChance(chance: Int): Boolean = Random.nextInt(1, 101) <= chance
 
@@ -86,6 +73,8 @@ class UwUSource(private val stutterChance: Int, private val emojiChance: Int) {
         Pair("what", "nani"),
         Pair("meow", "nya~"),
     )
+
+    private val dictionary = Regex(words.keys.joinToString("|"), RegexOption.IGNORE_CASE)
 
     private val emojis = listOf(
         " rawr x3",
@@ -111,7 +100,7 @@ class UwUSource(private val stutterChance: Int, private val emojiChance: Int) {
         " ^^",
         " (^•ω•^)",
         " (✿oωo)",
-        "^w^"
+        " ^w^"
         // " („ᵕᴗᵕ„)",
         // " (。U⁄ ⁄ω⁄ ⁄ U。)"
     )

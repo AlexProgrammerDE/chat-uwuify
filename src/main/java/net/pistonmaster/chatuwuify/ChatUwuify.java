@@ -18,7 +18,7 @@ public final class ChatUwuify extends JavaPlugin implements Listener {
         saveDefaultConfig();
         getServer().getPluginManager().registerEvents(this, this);
 
-        if (getServer().getPluginManager().getPlugin("PistonChat") != null) {
+        if (getServer().getPluginManager().isPluginEnabled("PistonChat")) {
             getLogger().info("PistonChat detected, enabling support.");
             getServer().getPluginManager().registerEvents(new PistonChatExtension(this), this);
         }
